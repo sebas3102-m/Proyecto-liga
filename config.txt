@@ -1,0 +1,146 @@
+struct Partido {
+    string fecha;
+    string local;
+    string visitante;
+    int golesLocal;
+    int golesVisitante;
+};
+
+struct Equipo {
+    string nombre;
+    int PJ = 0;
+    int PG = 0;
+    int PE = 0;
+    int PP = 0;
+    int GF = 0;
+    int GC = 0;
+    int DG = 0;
+    int puntos = 0;
+};
+
+struct ConfigLiga {
+    string nombreLiga;
+    int puntosVictoria;
+    int puntosEmpate;
+    int puntosDerrota;
+    vector<string> equipos;
+};
+
+ConfigLiga leerConfig() {
+    ifstream archivo("data/config.txt");
+    ConfigLiga config;
+
+    if (!archivo.is_open()) {
+        cout << "Error al abrir config.txt\n";
+        exit(1);
+    }
+
+    string linea;
+    while (getline(archivo, linea)) {
+        if (linea[0] == '#') continue;
+
+        if (linea.find("liga=") == 0)
+            config.nombreLiga = linea.substr(5);
+
+        else if (linea.find("victoria=") == 0)
+            config.puntosVictoria = stoi(linea.substr(9));
+
+        else if (linea.find("empate=") == 0)
+            config.puntosEmpate = stoi(linea.substr(7));
+
+        else if (linea.find("derrota=") == 0)
+            config.puntosDerrota = stoi(linea.substr(8));
+
+        else if (linea.find("equipo=") == 0)
+            config.equipos.push_back(linea.substr(7));
+    }
+
+    return config;
+}
+void guardarPartido(Partido p) {
+    ofstream archivo("data/partidos.txt", ios::app);
+
+    if (!archivo.is_open()) {
+        cout << "Error al abrir partidos.txt\n";
+        return;
+    }
+
+    archivo << p.fecha << "," 
+            << p.local << "," 
+            << p.visitante << "," 
+            << p.golesLocal << "," 
+            << p.golesVisitante << "\n";
+}
+void actualizarEquipo(Equipo* eq, int gf, int gc, ConfigLiga config) {
+    eq->PJ++;
+    eq->GF += gf;
+    eq->GC += gc;
+    eq->DG = eq->GF - eq->GC;
+
+    if (gf > gc) {
+        eq->PG++;
+        eq->puntos += config.puntosVictoria;
+    } else if (gf == gc) {
+        eq->PE++;
+        eq->puntos += config.puntosEmpate;
+    } else {
+        eq->PP++;
+        eq->puntos += config.puntosDerrota;
+    }
+}
+vector<Equipo> construirTabla(vector<Partido> partidos, ConfigLiga config) {
+    vector<Equipo> tabla;
+
+    for (string nombre : config.equipos) {
+        Equipo e;
+        e.nombre = nombre;
+        tabla.push_back(e);
+    }
+
+    for (Partido p : partidos) {
+        for (auto &eq : tabla) {
+            if (eq.nombre == p.local)
+                actualizarEquipo(&eq, p.golesLocal, p.golesVisitante, config);
+
+            if (eq.nombre == p.visitante)
+                actualizarEquipo(&eq, p.golesVisitante, p.golesLocal, config);
+        }
+    }
+
+    return tabla;
+}
+bool comparar(Equipo a, Equipo b) {
+    return a.puntos > b.puntos;
+}
+
+void ordenarTabla(vector<Equipo>& tabla) {
+    sort(tabla.begin(), tabla.end(), comparar);
+}
+void mostrarTabla(vector<Equipo> tabla) {
+    cout << "# Equipo PJ PG PE PP GF GC DG PTS\n";
+
+    int pos = 1;
+    for (auto e : tabla) {
+        cout << pos++ << " "
+             << e.nombre << " "
+             << e.PJ << " "
+             << e.PG << " "
+             << e.PE << " "
+             << e.PP << " "
+             << e.GF << " "
+             << e.GC << " "
+             << e.DG << " "
+             << e.puntos << "\n";
+    }
+}
+int menu(string nombreLiga) {
+    int op;
+    cout << "\n=== " << nombreLiga << " ===\n";
+    cout << "1. Ver tabla\n";
+    cout << "2. Registrar partido\n";
+    cout << "3. Ver jornadas\n";
+    cout << "4. Ver partidos\n";
+    cout << "5. Salir\n";
+    cin >> op;
+    return op;
+}
